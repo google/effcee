@@ -55,9 +55,13 @@ jobs:
         env:
           BUILD_TYPE: ${{ matrix.config.build_type }}
         run: |
+          # Stop at first error
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          # Set up MSVC
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -products * -latest -version "[17.0,18.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if ($LASTEXITCODE -ne 0 -or -not $vsPath) {
+          if (-not $vsPath) {
             throw "Visual Studio 2022 with C++ x64 tools not found"
           }
           Import-Module (Join-Path $vsPath "Common7\Tools\Microsoft.VisualStudio.DevShell.dll")
@@ -70,13 +74,7 @@ jobs:
 
           $installPrefix = Join-Path $env:GITHUB_WORKSPACE "install"
           cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=$env:BUILD_TYPE" "-DCMAKE_INSTALL_PREFIX=$installPrefix" -DRE2_BUILD_TESTING=OFF -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           cmake --build build
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
           ctest --test-dir build -C $env:BUILD_TYPE --output-on-failure --timeout 300
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
           cmake --install build
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
